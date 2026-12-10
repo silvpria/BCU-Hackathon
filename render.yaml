@@ -1,0 +1,18 @@
+# Render Blueprint – deploys this repo as one always-on Node web service.
+# Render dashboard → New → Blueprint → pick this repository → Apply.
+services:
+  - type: web
+    name: care-home-monitor
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/feed
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
