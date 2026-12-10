@@ -1,4 +1,4 @@
-# Care Home Monitor — BCU Coding Hackathon 2026, Stage 1
+# Care Home Monitor — BCU Coding Hackathon 2026 (Stages 1 and 2)
 
 A live monitoring website for a small care home. It receives the IoT device feed (wearables, doors, beds, kettles and pillboxes), works out what needs attention, and shows staff a green / amber / red traffic light for each resident, with a live floor plan and an activity log.
 
@@ -6,6 +6,19 @@ A live monitoring website for a small care home. It receives the IoT device feed
 **Feed receiving address (registered with the organisers):** `https://care-home-monitor.onrender.com/api/feed`
 
 ![Dashboard running against the feed simulator](docs/screenshots/dashboard-simulated.png)
+
+## Stage 2: unattended monitoring, replay and reports
+
+- **Unattended monitoring.** The server evaluates the rules every 2 seconds and on every message, whether or not anyone has the website open. It records **staff messages** in the Stage 2 result format:
+  - `alert`: a resident's or room's indicator changed colour.
+  - `action`: the system is asking staff to do something (`check_on_resident` with a `locationId`, `remind_resident_to_take_medication`, or `check_device`).
+
+  These appear in the **Staff messages** panel on the live site (with a *Done* button) and in the server log as `[staff-message]` lines.
+- **Replay and reporting:** **[/replay](https://care-home-monitor.onrender.com/replay)**. Upload a day file (one JSON array of Stage 1 messages). It is processed automatically by the **same engine** as the live feed, with fresh state each run and the messages' own times as the clock. Nothing waits in real time, and the live feed is unaffected. You can then download `results-day-1.json` / `results-day-2.json`. The page checks the report against the result schema and the Stage 1 ID tables before you download it.
+- **Reports:** [`results-day-1.json`](results-day-1.json) and [`results-day-2.json`](results-day-2.json) (produced by uploading each organiser file to the live site's replay page).
+- Same result from the command line: `npx tsx scripts/replay.ts day-1.json > results-day-1.json`.
+
+The full rule table, including which action each alert raises, is in **[docs/ALERT-RULES.md](docs/ALERT-RULES.md)**.
 
 ## What it does
 
@@ -34,7 +47,9 @@ The model was selected manually; no tool picked models automatically.
 
 1. **Rules run on the feed's own clock, converted to UK time, and never blame residents for doses that were due before monitoring began.** Rules: [docs/ALERT-RULES.md](docs/ALERT-RULES.md). Code: [`src/lib/rules.ts`](src/lib/rules.ts). Introduced in commit `[Milestone 1]` (`7c067a5`). The edge case was found by running the simulator, and fixed with a test in `[Milestone 2]` (`8c313b4`). See the test *"doesn't credit a much later opening to a dose we never saw being due"* in [`tests/rules.test.ts`](tests/rules.test.ts).
 2. **Duplicate fall reports count as one fall, and older messages can't overwrite newer ones.** The two `fall_detected` copies share `deviceId` + `occurredAt`. A snapshot sent before a `state_change` but arriving after it is ignored per device. See [`src/lib/state.ts`](src/lib/state.ts) and the tests *"treats the two copies of one report as one fall"* and *"ignores a snapshot that is older than a state change"*.
-3. **One always-on Node server (Render) instead of serverless (e.g. Vercel).** The feed posts every 5 s and the rules need memory of what happened earlier (when the bed was left, which doses were taken). With serverless, each request could hit a fresh instance with empty memory. Render runs `next start` as one long-lived process, and the 5-second feed also keeps the free service awake. See [`src/lib/store.ts`](src/lib/store.ts) and [`render.yaml`](render.yaml).
+3. **One engine for the live feed and the replays, and it never reads the clock itself** (Stage 2). [`src/lib/engine.ts`](src/lib/engine.ts) is given the time by its caller: the server clock for the live feed, the file's `time` values for a replay. So the report is produced by exactly the code that monitors live, and each replay starts with a fresh `MonitorEngine`. Commit `[Milestone 4]` (`8b1035b`). Tests: [`tests/engine.test.ts`](tests/engine.test.ts), e.g. *"each replay starts from fresh state"* and *"medication: remind at +15 min (amber), check_on_resident at +60 min (red)"*. Checked by uploading a synthetic day in a real browser: the downloaded report was identical to the CLI output (`[Milestone 5]`, `e90d9a3`).
+4. **Unattended alerts need an end that doesn't depend on a click.** No one acknowledges anything in a replay, so a missed dose is red only until the next dose is due. A fall eases to amber once the wearable shows the resident moving again, and stays red if they don't move. Room-device problems (kettle, door, bed sensor) colour the room, not the resident. See [docs/ALERT-RULES.md](docs/ALERT-RULES.md).
+5. **One always-on Node server (Render) instead of serverless (e.g. Vercel).** The feed posts every 5 s and the rules need memory of what happened earlier (when the bed was left, which doses were taken). With serverless, each request could hit a fresh instance with empty memory. Render runs `next start` as one long-lived process, and the 5-second feed also keeps the free service awake. See [`src/lib/store.ts`](src/lib/store.ts) and [`render.yaml`](render.yaml).
 
 The full AI conversation is in [`agent-sessions/`](agent-sessions/).
 
@@ -46,7 +61,9 @@ Requires Node.js 20.9 or newer.
 npm ci
 npm run dev                 # http://localhost:3000
 node scripts/simulate.mjs   # in a second terminal: sends a test scenario to localhost
-npm test                    # rule tests
+npm test                    # rule, engine and replay tests
+npx tsx scripts/make-test-day.ts 2026-12-11 > test-data/synthetic-day.json   # a synthetic day to try /replay
+npx tsx scripts/replay.ts test-data/synthetic-day.json > report.json          # same replay from the command line
 ```
 
 Simulator options: `--url <receiver>`, `--start 2026-12-10T08:50:00Z` (feed clock), `--speed 30` (30× faster), `--minutes 40`.
@@ -83,14 +100,20 @@ src/lib/config.ts      residents, routines, device IDs, alert thresholds
 src/lib/layout.ts      floor plan, areas, furniture, position → place
 src/lib/validate.ts    JSON Schema checks for feed messages
 src/lib/state.ts       applies messages to the monitoring state
-src/lib/rules.ts       traffic-light rules → dashboard data
-src/lib/store.ts       one shared monitor per server; live updates
+src/lib/rules.ts       traffic-light rules, targets and staff actions
+src/lib/engine.ts      MonitorEngine: state + rules → alert/action records (live and replay)
+src/lib/replay.ts      replay a day file in simulated time with a fresh engine
+src/lib/reportSchema.ts  checks a report against the result schema and Stage 1 IDs
+src/lib/store.ts       the live engine on the server (timer every 2 s, unattended)
 src/app/api/feed       receiving address (POST)
 src/app/api/stream     live updates to the browser (Server-Sent Events)
 src/app/api/state      current dashboard as JSON
 src/app/api/ack        acknowledge an alert
-src/components/        dashboard UI, resident cards, floor plan
+src/app/replay         replay & report page
+src/components/        dashboard UI, resident cards, floor plan, staff messages, replay tool
 scripts/simulate.mjs   feed simulator
+scripts/replay.ts      command-line replay → report
+scripts/make-test-day.ts  synthetic day file for testing
 tests/                 rule tests
 docs/                  brief, alert rules, screenshots
 agent-sessions/        exported AI conversations
@@ -98,6 +121,7 @@ agent-sessions/        exported AI conversations
 
 ## Limitations
 
-- State is held in memory, so a restart or redeploy clears it. Doses due before the restart then show "before monitoring started" instead of being flagged.
+- Replays run in the browser (the same TypeScript engine, bundled into the page), so large day files don't depend on the server's CPU or upload size limits.
+- Live state is held in memory, so a restart or redeploy clears it. Doses due before the restart then show "before monitoring started" instead of being flagged.
 - The receiver doesn't authenticate senders, because the feed provides no credentials. Anyone who knows the URL could post fake data.
 - Alerts support staff; they don't replace scheduled checks.
