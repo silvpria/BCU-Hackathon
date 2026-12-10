@@ -1,15 +1,16 @@
 # AI agent conversations
 
-| File | Tool / model | What it covers |
+| File | Tool / model | What it is |
 |---|---|---|
-| `01-claude-build-session.md` *(to export)* | Claude (claude.ai) — Claude Opus 5.5 | Whole Stage 1 build: setup on Windows (Node, Git, PowerShell policy), `[Initial]` commit, receiver, rules, dashboard, simulator, tests, deployment |
+| [`00-session-summary.md`](00-session-summary.md) | Claude (claude.ai) — **Claude Opus 5.5** | A summary of the whole build session, written by the agent at the end: each instruction, what was done, and how it was checked. **This is a summary, not a verbatim transcript.** |
+| `01-claude-build-session.md` *(to be added)* | same | The full exported transcript of the same conversation. Add it as described below. |
 
 Session link: https://claude.ai/code/session_014m2Z8CV47B7T2mtwu5vD7w
 
-## How to export
+There was a single conversation, with one agent. No subagents were used.
 
-1. Open the conversation in Claude and export or copy the full transcript, including tool calls.
+## How to add the full export
+
+1. In Claude, open the conversation (Settings → Privacy → Export data, or select all and copy the chat).
 2. Save it here as `01-claude-build-session.md`.
-3. Before committing, search the file for `token`, `password`, `key` and your email address, and remove any secrets.
-
-No subagents were used in this session.
+3. Before committing, search the file for `token`, `XAZk4`, `password` and `key`, and delete any secret. A registration token appears in a screenshot and in the text around it during the "register the receiving address" step.
