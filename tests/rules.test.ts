@@ -123,6 +123,11 @@ describe("medication", () => {
     const { d } = run([start, open(T("10:30:00"))], T("10:35:00"));
     expect(ids(d, "resident-01")).toContain("med-unexpected");
   });
+  it("doesn't credit a much later opening to a dose we never saw being due", () => {
+    const { d } = run([snapshot(T("08:50:00")), open(T("09:16:00"))], T("09:20:00"));
+    expect(status(d)).toBe("unknown");
+    expect(ids(d, "resident-01")).toContain("med-unexpected");
+  });
   it("doesn't blame a dose whose window opened before monitoring started", () => {
     const { d } = run([snapshot(T("09:00:00"))], T("09:10:00"));
     expect(status(d)).toBe("unknown");

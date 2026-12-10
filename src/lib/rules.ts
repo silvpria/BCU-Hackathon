@@ -124,7 +124,11 @@ export function evaluateDoses(
   const doses: DoseView[] = r.medication.map((time) => {
     const at = localToUtc(date, hhmmToMinutes(time));
     // Credit window: up to 1 h early, and up to 2 h late (anything after +60 min is "after the limit").
-    const opening = openings.find((o) => !used.has(o) && o >= at - T.medEarlyCredit * min && o <= at + T.medLateCredit * min && o <= now);
+    // If monitoring began after this dose's window opened, only openings inside the deadline count for it –
+    // otherwise a later, unrelated opening would be graded as a very late dose we never actually saw being due.
+    const watched = monitoringSince !== undefined && monitoringSince <= at - T.medWindowBefore * min;
+    const lastCredit = at + (watched ? T.medLateCredit : T.medDeadline) * min;
+    const opening = openings.find((o) => !used.has(o) && o >= at - T.medEarlyCredit * min && o <= lastCredit && o <= now);
     const base = { time, scheduledAt: at };
     if (opening !== undefined) {
       used.add(opening);
@@ -190,7 +194,8 @@ export function evaluateDoses(
     if (used.has(o) || now - o > T.unexpectedPillboxMinutes * min || o > now) continue;
     const nearAnyDose = r.medication.some((time) => {
       const at = localToUtc(toLocal(o).date, hhmmToMinutes(time));
-      return o >= at - T.medEarlyCredit * min && o <= at + T.medLateCredit * min;
+      const watched = monitoringSince !== undefined && monitoringSince <= at - T.medWindowBefore * min;
+      return o >= at - T.medEarlyCredit * min && o <= at + (watched ? T.medLateCredit : T.medDeadline) * min;
     });
     if (nearAnyDose) continue; // a second opening during a dose window – normal
     alerts.push({
