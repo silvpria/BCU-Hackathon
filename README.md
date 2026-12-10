@@ -2,8 +2,8 @@
 
 A live monitoring website for a small care home. It receives the IoT device feed (wearables, doors, beds, kettles and pillboxes), works out what needs attention, and shows staff a green / amber / red traffic light for each resident, with a live floor plan and an activity log.
 
-**Public website:** `https://<your-service>.onrender.com` ← *replace with the Render URL after deploying*
-**Feed receiving address (registered with the organisers):** `https://<your-service>.onrender.com/api/feed`
+**Public website:** **https://care-home-monitor.onrender.com**
+**Feed receiving address (registered with the organisers):** `https://care-home-monitor.onrender.com/api/feed`
 
 ![Dashboard running against the feed simulator](docs/screenshots/dashboard-simulated.png)
 
@@ -70,7 +70,7 @@ Without the Blueprint: **New → Web Service**, pick the repo, Runtime **Node**,
 Run this yourself in PowerShell, using the email and personal token the organisers sent you. Never commit the token.
 
 ```powershell
-$body = @{ email = "you@mail.bcu.ac.uk"; token = "YOUR-TOKEN"; endpoint1 = "https://<your-service>.onrender.com/api/feed"; endpoint2 = "" } | ConvertTo-Json
+$body = @{ email = "you@mail.bcu.ac.uk"; token = "YOUR-TOKEN"; endpoint1 = "https://care-home-monitor.onrender.com/api/feed"; endpoint2 = "" } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri "https://bcu-coding-hackthon-2026.azurewebsites.net/api/teams" -ContentType "application/json" -Body $body
 ```
 
