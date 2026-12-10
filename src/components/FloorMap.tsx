@@ -29,13 +29,14 @@ export function FloorMap({ d }: { d: Dashboard }) {
               y={a.rect.y1}
               width={a.rect.x2 - a.rect.x1}
               height={a.rect.y2 - a.rect.y1}
-              fill={a.id === "corridor" ? "#f1f5f9" : a.id === "lounge" ? "#f8fafc" : "#ffffff"}
+              fill={room && room.roomLevel !== "green" ? (room.roomLevel === "red" ? "#fee2e2" : "#fef3c7") : a.id === "corridor" ? "#f1f5f9" : a.id === "lounge" ? "#f8fafc" : "#ffffff"}
               stroke="#334155"
               strokeWidth={2}
             />
             <text x={a.rect.x1 + 6} y={a.rect.y1 + 13} fontSize={11} fontWeight={600} fill="#334155">
               {a.label}
               {room ? ` · ${RESIDENT_BY_ROOM[a.id].shortName}` : ""}
+              {room && room.roomLevel !== "green" ? (room.roomLevel === "red" ? " · URGENT" : " · CHECK") : ""}
             </text>
           </g>
         );

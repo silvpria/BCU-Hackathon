@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Dashboard as DashboardData } from "@/lib/rules";
+import type { LiveDashboard as DashboardData } from "@/lib/store";
+import Link from "next/link";
+import { StaffMessages } from "./StaffMessages";
 import { FloorMap } from "./FloorMap";
 import { ResidentCard } from "./ResidentCard";
 import { LEVEL_STYLE, LevelPill, TrafficLight, ago, hhmmss, type UiLevel } from "./ui";
@@ -140,7 +142,12 @@ export function Dashboard() {
             <TrafficLight level={overall} size="sm" />
             <div>
               <h1 className="text-lg font-bold leading-tight">Care Home Monitor</h1>
-              <p className="text-xs text-slate-500">Live resident status · traffic-light alerts</p>
+              <p className="text-xs text-slate-500">
+                Live monitoring ·{" "}
+                <Link href="/replay" className="font-medium text-sky-700 underline">
+                  Replay &amp; reports
+                </Link>
+              </p>
             </div>
           </div>
           <div className="text-center">
@@ -232,6 +239,8 @@ export function Dashboard() {
             </ul>
           </section>
         )}
+
+        <StaffMessages messages={data.messages} now={data.now} onDone={ack} />
 
         <section className="grid gap-4 lg:grid-cols-3">
           {data.residents.map((r) => (
