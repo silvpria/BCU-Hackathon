@@ -1,0 +1,124 @@
+[
+  {
+    "time": "2026-12-10T00:00:00Z",
+    "type": "alert",
+    "targetId": "resident-01",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T00:00:00Z",
+    "type": "alert",
+    "targetId": "A",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T00:00:00Z",
+    "type": "alert",
+    "targetId": "resident-02",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T00:00:00Z",
+    "type": "alert",
+    "targetId": "B",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T00:00:00Z",
+    "type": "alert",
+    "targetId": "resident-03",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T00:00:00Z",
+    "type": "alert",
+    "targetId": "C",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T09:15:00Z",
+    "type": "alert",
+    "targetId": "resident-02",
+    "color": "amber"
+  },
+  {
+    "time": "2026-12-10T09:15:00Z",
+    "type": "action",
+    "targetId": "resident-02",
+    "action": "remind_resident_to_take_medication"
+  },
+  {
+    "time": "2026-12-10T09:25:00Z",
+    "type": "alert",
+    "targetId": "resident-02",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T16:10:00Z",
+    "type": "alert",
+    "targetId": "resident-01",
+    "color": "red"
+  },
+  {
+    "time": "2026-12-10T16:10:00Z",
+    "type": "action",
+    "targetId": "resident-01",
+    "action": "check_on_resident",
+    "locationId": "corridor"
+  },
+  {
+    "time": "2026-12-10T16:15:00Z",
+    "type": "alert",
+    "targetId": "resident-01",
+    "color": "amber"
+  },
+  {
+    "time": "2026-12-10T16:40:00Z",
+    "type": "alert",
+    "targetId": "resident-01",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T17:40:00Z",
+    "type": "alert",
+    "targetId": "resident-02",
+    "color": "red"
+  },
+  {
+    "time": "2026-12-10T17:40:00Z",
+    "type": "action",
+    "targetId": "resident-02",
+    "action": "check_on_resident",
+    "locationId": "corridor"
+  },
+  {
+    "time": "2026-12-10T17:48:02Z",
+    "type": "alert",
+    "targetId": "resident-02",
+    "color": "amber"
+  },
+  {
+    "time": "2026-12-10T18:10:00Z",
+    "type": "alert",
+    "targetId": "resident-02",
+    "color": "green"
+  },
+  {
+    "time": "2026-12-10T20:15:00Z",
+    "type": "alert",
+    "targetId": "resident-03",
+    "color": "amber"
+  },
+  {
+    "time": "2026-12-10T20:15:00Z",
+    "type": "action",
+    "targetId": "resident-03",
+    "action": "remind_resident_to_take_medication"
+  },
+  {
+    "time": "2026-12-10T20:30:00Z",
+    "type": "alert",
+    "targetId": "resident-03",
+    "color": "green"
+  }
+]
