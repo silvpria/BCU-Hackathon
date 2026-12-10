@@ -13,4 +13,4 @@ There was a single conversation, with one agent. No subagents were used.
 
 1. In Claude, open the conversation (Settings → Privacy → Export data, or select all and copy the chat).
 2. Save it here as `01-claude-build-session.md`.
-3. Before committing, search the file for `token`, `XAZk4`, `password` and `key`, and delete any secret. A registration token appears in a screenshot and in the text around it during the "register the receiving address" step.
+3. Before committing, search the file for `token`, `password`, `key` and the first few characters of your token, and delete any secret. A registration token appears in a screenshot and in the text around it during the "register the receiving address" step.
