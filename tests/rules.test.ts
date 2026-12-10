@@ -154,12 +154,14 @@ describe("night and location", () => {
     expect(resident(d, "resident-02").level).toBe("green");
     expect(resident(d, "resident-02").activity).toMatch(/nap/);
   });
-  it("kettle heating for 10+ minutes is red", () => {
+  it("kettle heating for 10+ minutes turns the ROOM indicator red, not the resident", () => {
     const { d } = run(
       [snapshot(T("15:00:00"), { pos: { 3: { x: 550, y: 90 } } }), { type: "state_change", time: T("15:01:00"), deviceId: "C-kettle", state: "heating" }],
       T("15:12:00"),
     );
-    expect(resident(d, "resident-03").level).toBe("red");
+    expect(resident(d, "resident-03").roomLevel).toBe("red");
+    expect(resident(d, "resident-03").level).toBe("green");
+    expect(d.targets.C).toBe("red");
   });
   it("still in bed an hour after usual rising time is amber", () => {
     const { d } = run([snapshot(T("06:00:00"), { pos: { 3: { x: 440, y: 70 } }, dev: { "C-bed": "occupied" } })], T("07:50:00"));

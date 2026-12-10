@@ -1,122 +1,74 @@
-// One monitor per server process. Kept on globalThis so every route bundle (and dev
-// hot-reloads) share the same state. Needs a long-running Node server (`next start`),
-// not serverless functions – see README "Deployment".
+// The live monitor: one MonitorEngine per server process, driven by the server clock.
+// Kept on globalThis so every route bundle (and dev hot-reloads) share it.
+// It runs UNATTENDED: a timer evaluates the rules every 2 s whether or not anyone has the
+// website open, so staff messages are generated as soon as a situation arises.
+// Needs a long-running Node server (`next start`), not serverless functions – see README.
 
-import { evaluate, type Alert, type Dashboard } from "./rules";
-import { addLog, applyMessage, emptyState, noteMessage, prune, type MonitorState } from "./state";
-import { fmtClock } from "./time";
-import { parseFeedMessage } from "./validate";
+import { MonitorEngine, type StaffMessage } from "./engine";
+import type { Dashboard } from "./rules";
 
-type Listener = (d: Dashboard) => void;
+export type LiveDashboard = Dashboard & { messages: StaffMessage[] };
+type Listener = (d: LiveDashboard) => void;
 
-class Monitor {
-  state: MonitorState = emptyState();
+class LiveMonitor {
+  engine = new MonitorEngine({ maxMessages: 2000 });
   private listeners = new Set<Listener>();
-  private activeAlerts = new Map<string, Alert>();
-  private timer: ReturnType<typeof setInterval>;
+  private last?: LiveDashboard;
+  private lastLoggedId = 0;
 
   constructor() {
-    // Re-evaluate every 2 s so time-based rules (overdue doses, kettle, night) move on
-    // even when no message arrives, then push the result to open dashboards.
-    this.timer = setInterval(() => this.publish(), 2000);
-    this.timer.unref?.();
+    const timer = setInterval(() => this.publish(), 2000);
+    timer.unref?.();
   }
 
-  ingest(body: unknown): { status: number; result: Record<string, unknown> } {
-    const wall = Date.now();
-    const s = this.state;
-    s.lastMessageAt = wall;
-    const parsed = parseFeedMessage(body);
-    if (parsed.kind === "heartbeat") {
-      s.counts.heartbeats++;
-      s.lastHeartbeatAt = wall;
-      console.log(`[heartbeat] ${new Date(wall).toISOString()}`);
-      noteMessage(s, wall, true, "heartbeat");
-      return { status: 200, result: { ok: true, received: "heartbeat" } };
-    }
-    if (parsed.kind === "invalid") {
-      s.counts.rejected++;
-      noteMessage(s, wall, false, parsed.error);
-      console.warn(`[feed] rejected: ${parsed.error}`);
-      this.publish();
-      return { status: 400, result: { ok: false, error: parsed.error } };
-    }
-    const summary = applyMessage(s, parsed.message, wall);
-    noteMessage(s, wall, true, summary);
-    this.publish();
-    return { status: 200, result: { ok: true, received: parsed.message.type } };
+  get state() {
+    return this.engine.state;
+  }
+
+  ingest(body: unknown) {
+    const r = this.engine.ingest(body, Date.now());
+    if (r.kind === "heartbeat") console.log(`[heartbeat] ${new Date().toISOString()}`);
+    else if (r.kind === "invalid") console.warn(`[feed] rejected: ${String(r.result.error)}`);
+    if (r.kind !== "heartbeat") this.publish();
+    return { status: r.status, result: r.result };
   }
 
   acknowledge(alertId: string, by: string) {
-    const s = this.state;
-    if (s.acks[alertId]) return false;
-    const d = evaluate(s, Date.now());
-    const alert = d.alerts.find((a) => a.id === alertId) ?? this.activeAlerts.get(alertId);
-    s.acks[alertId] = { at: Date.now(), by };
-    if (alert)
-      addLog(s, {
-        at: d.now,
-        level: "info",
-        residentId: alert.residentId,
-        room: alert.room,
-        text: `${by} acknowledged: ${alert.title}${alert.resolveOnAck ? " (resolved)" : ""}`,
-      });
+    const changed = this.engine.acknowledge(alertId, by, Date.now());
     this.publish();
-    return true;
+    return changed;
   }
 
-  snapshot(): Dashboard {
-    return evaluate(this.state, Date.now());
+  snapshot(): LiveDashboard {
+    return this.last ?? this.publish();
   }
 
-  /** Evaluate, log alerts that started or ended, and notify dashboards. */
-  publish() {
-    const s = this.state;
-    const d = evaluate(s, Date.now());
-    const now = new Map(d.alerts.map((a) => [a.id, a]));
-    for (const [id, a] of now) {
-      const before = this.activeAlerts.get(id);
-      if (!before || before.level !== a.level)
-        addLog(s, {
-          at: d.now,
-          level: a.level,
-          residentId: a.residentId,
-          room: a.room,
-          text: `${before ? "Now " + a.level.toUpperCase() + ": " : ""}${a.title} – ${a.detail}`,
-        });
+  /** Evaluate now (records staff messages), then push to any open dashboards. */
+  publish(): LiveDashboard {
+    const d = this.engine.tick(Date.now());
+    // Staff messages also go to the server log, so they exist even with no browser open.
+    for (const m of this.engine.messages) {
+      if (m.id <= this.lastLoggedId) continue;
+      this.lastLoggedId = m.id;
+      console.log(`[staff-message] ${JSON.stringify(m.record)} ${m.text}`);
     }
-    for (const [id, a] of this.activeAlerts)
-      if (!now.has(id))
-        addLog(s, {
-          at: d.now,
-          level: "green",
-          residentId: a.residentId,
-          room: a.room,
-          text: `Cleared at ${fmtClock(d.now)}: ${a.title}`,
-        });
-    this.activeAlerts = now;
-    prune(s, d.now);
-    const fresh = evaluate(s, Date.now()); // includes the log lines just added
+    const live: LiveDashboard = { ...d, messages: this.engine.messages.slice(-150).reverse() };
+    this.last = live;
     for (const l of this.listeners) {
       try {
-        l(fresh);
+        l(live);
       } catch {
         this.listeners.delete(l);
       }
     }
+    return live;
   }
 
   subscribe(l: Listener) {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
   }
-
-  reset() {
-    this.state = emptyState();
-    this.activeAlerts.clear();
-    this.publish();
-  }
 }
 
-const g = globalThis as unknown as { __careHomeMonitor?: Monitor };
-export const monitor: Monitor = (g.__careHomeMonitor ??= new Monitor());
+const g = globalThis as unknown as { __careHomeLiveMonitor?: LiveMonitor };
+export const monitor: LiveMonitor = (g.__careHomeLiveMonitor ??= new LiveMonitor());

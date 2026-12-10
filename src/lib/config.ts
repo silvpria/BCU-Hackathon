@@ -120,6 +120,11 @@ export const THRESHOLDS = {
   /** No feed messages at all (seconds, wall clock): amber / red. */
   feedStaleAmberSec: 20,
   feedStaleRedSec: 60,
+  /** Unattended fall handling: if the wearable has moved this far (units) from the fall position… */
+  fallMovedAway: 50,
+  /** …the alert eases to amber this many minutes after the fall, and clears after this many. */
+  fallAmberMinutes: 5,
+  fallClearMinutes: 30,
   /** Within this distance (units) of the outside door counts as "at the exit". */
   exitProximity: 40,
 };

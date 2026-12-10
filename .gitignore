@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated test data (npx tsx scripts/make-test-day.ts)
+/test-data/
