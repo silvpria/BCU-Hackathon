@@ -323,8 +323,8 @@ export function evaluate(s: MonitorState, wall: number): Dashboard {
       const fallLoc = locate(f.position, T.exitProximity);
       const where = describeLocation(fallLoc);
       const sinceFall = (now - f.occurredAt) / min;
-      const movedAway =
-        !!w && w.updatedAt > f.occurredAt && Math.hypot(w.position.x - f.position.x, w.position.y - f.position.y) > T.fallMovedAway;
+      // Sticky: set (in state.ts) the first time the wearable is seen well away from the fall position.
+      const movedAway = f.movedAwayAt !== undefined && f.movedAwayAt <= now;
       if (movedAway && sinceFall >= T.fallClearMinutes) continue;
       const easing = movedAway && sinceFall >= T.fallAmberMinutes;
       alerts.push({
@@ -432,6 +432,35 @@ export function evaluate(s: MonitorState, wall: number): Dashboard {
           resolveOnAck: false,
           action: { action: "check_on_resident", targetId: r.id, locationId: r.room },
         });
+    }
+
+    // --- Daytime: in bed much longer than the usual nap (or at all, for someone who doesn't nap).
+    // Found in the organisers' Day 2 data: Daniel's 13:30 nap lasted until 15:50 (usually 14:15).
+    const bedMin = hhmmToMinutes(r.goesToBed);
+    if (!isNight && bed?.state === "occupied" && loc?.area === r.room && minutes >= riseMin && minutes < bedMin) {
+      const today = toLocal(now).date;
+      const riseAt = localToUtc(today, riseMin);
+      const notUpCase = bed.since < riseAt && minutes < 12 * 60; // handled by "Not up yet"
+      if (!notUpCase) {
+        const from = Math.max(bed.since, riseAt);
+        const fromMin = toLocal(from).minutes;
+        const nap = r.naps.find((n) => fromMin >= hhmmToMinutes(n.from) - T.napStartTolerance && fromMin <= hhmmToMinutes(n.to));
+        const limit = nap ? localToUtc(today, hhmmToMinutes(nap.to) + T.napOverrun) : from + T.daytimeRestLimit * min;
+        if (now >= limit)
+          alerts.push({
+            id: `long-rest:${r.id}:${from}`,
+            level: "amber",
+            category: "routine",
+            ...forResident,
+            title: nap ? "Resting much longer than usual" : "In bed during the day",
+            detail: nap
+              ? `In bed since ${fmtClock(from)}; ${name}'s nap usually ends around ${nap.to}.`
+              : `In bed since ${fmtClock(from)} (${fmtDuration(now - from)}). ${name} ${r.naps.length ? "isn't due a nap now" : "doesn't usually nap"}.`,
+            since: limit,
+            resolveOnAck: false,
+            action: { action: "check_on_resident", targetId: r.id, locationId: r.room },
+          });
+      }
     }
 
     // --- Medication (resident indicator).

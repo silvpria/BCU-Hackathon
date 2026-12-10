@@ -66,6 +66,45 @@ describe("replay report", () => {
     expect(actions).toEqual([{ time: "2026-12-11T10:01:00Z", type: "action", targetId: "resident-01", action: "check_on_resident", locationId: "corridor" }]);
   });
 
+  it("after a fall, walking back past the same spot later does not turn the alert red again", async () => {
+    // Found replaying the organisers' Day 2 file: Priya was sent to the corridor every 45 min after one fall.
+    const fall = { type: "fall_detected", deviceId: "wearable-01", occurredAt: "2026-12-11T10:01:00Z", position: { x: 110, y: 150 } };
+    const corridor = { x: 110, y: 150 };
+    const sofa = { x: 110, y: 258 };
+    const posAt = (t: number) => {
+      const m = (t - Date.parse("2026-12-11T10:00:00Z")) / 60000;
+      // At the fall spot until 10:03, on the sofa, then walks back through the same spot at 10:50 and 11:30.
+      return { "wearable-01": m < 3 || (m >= 50 && m < 51) || (m >= 90 && m < 91) ? corridor : sofa };
+    };
+    const { report } = await runReplay(buildDay({ from: "10:00:00", to: "11:45:00", pos: posAt, events: [["10:01:00", fall], ["10:01:05", fall]] }));
+    const alice = report.filter((r) => r.targetId === "resident-01").map((r) => `${r.time.slice(11, 16)} ${r.type} ${r.color ?? r.action}`);
+    expect(alice).toEqual(["10:00 alert green", "10:01 alert red", "10:01 action check_on_resident", "10:06 alert amber", "10:31 alert green"]);
+  });
+
+  it("a fall where the resident doesn't move stays red", async () => {
+    const fall = { type: "fall_detected", deviceId: "wearable-01", occurredAt: "2026-12-11T10:01:00Z", position: { x: 110, y: 258 } };
+    const { report } = await runReplay(buildDay({ from: "10:00:00", to: "11:00:00", events: [["10:01:00", fall]] }));
+    expect(report.filter((r) => r.targetId === "resident-01").map((r) => r.color ?? r.action)).toEqual(["green", "red", "check_on_resident"]);
+  });
+
+  it("a nap much longer than usual → amber + check_on_resident in their room; a normal nap → nothing", async () => {
+    // Organisers' Day 2: Daniel in bed 13:30–15:50 (usual nap 13:30–14:15).
+    const inRoom = () => ({ "wearable-02": { x: 365, y: 70 } });
+    const bedEvents = (until: string): [string, object][] => [
+      ["13:30:00", { type: "state_change", deviceId: "B-bed", state: "occupied" }],
+      [until, { type: "state_change", deviceId: "B-bed", state: "unoccupied" }],
+    ];
+    const long = await runReplay(buildDay({ from: "13:00:00", to: "16:00:00", pos: inRoom, events: [...bedEvents("15:50:00"), ["12:31:00", { type: "state_change", deviceId: "B-pillbox", state: "open" }]] }));
+    expect(long.report.filter((r) => r.targetId === "resident-02").map((r) => `${r.time.slice(11, 16)} ${r.color ?? r.action} ${r.locationId ?? ""}`.trim())).toEqual([
+      "13:00 green",
+      "14:45 amber",
+      "14:45 check_on_resident B",
+      "15:50 green",
+    ]);
+    const normal = await runReplay(buildDay({ from: "13:00:00", to: "16:00:00", pos: inRoom, events: bedEvents("14:15:00") }));
+    expect(normal.report.filter((r) => r.targetId === "resident-02")).toHaveLength(1);
+  });
+
   it("medication: remind at +15 min (amber), check_on_resident at +60 min (red)", async () => {
     // Daniel's 12:30 dose; never taken.
     const { report } = await runReplay(buildDay({ from: "12:00:00", to: "13:35:00" }));

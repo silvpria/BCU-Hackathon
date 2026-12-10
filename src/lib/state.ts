@@ -1,7 +1,9 @@
 // The monitoring state built up from feed messages, and how each message updates it.
 // Pure functions over a plain object, so the rules and tests can use it without a server.
 
-import { RESIDENT_BY_WEARABLE, type ResidentId, type RoomId } from "./config";
+import { RESIDENT_BY_WEARABLE, THRESHOLDS, type ResidentId, type RoomId } from "./config";
+
+const FALL_MOVED_AWAY = THRESHOLDS.fallMovedAway;
 import type { Position } from "./layout";
 import type { FeedMessage } from "./validate";
 
@@ -28,6 +30,8 @@ export interface FallReport {
   position: Position;
   firstReceivedAt: number; // wall clock
   copies: number;
+  /** Feed time when the wearable was first seen well away from the fall position (sticky). */
+  movedAwayAt?: number;
 }
 
 export interface LogEntry {
@@ -138,7 +142,15 @@ export function applyMessage(s: MonitorState, m: FeedMessage, wall: number): str
       for (const d of m.devices) {
         if ("position" in d) {
           const prev = s.wearables[d.deviceId];
-          if (!prev || t >= prev.updatedAt) s.wearables[d.deviceId] = { position: d.position, updatedAt: t };
+          if (!prev || t >= prev.updatedAt) {
+            s.wearables[d.deviceId] = { position: d.position, updatedAt: t };
+            // Once a resident has walked away from where a fall was reported, remember it –
+            // walking back past the same spot later must not turn the alert red again.
+            for (const f of s.falls)
+              if (f.deviceId === d.deviceId && f.movedAwayAt === undefined && t > f.occurredAt &&
+                  Math.hypot(d.position.x - f.position.x, d.position.y - f.position.y) > FALL_MOVED_AWAY)
+                f.movedAwayAt = t;
+          }
         } else {
           applyRoomDevice(s, d.deviceId, d.state, t, false);
         }

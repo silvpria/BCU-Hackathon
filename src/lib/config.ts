@@ -107,6 +107,12 @@ export const THRESHOLDS = {
   outOfBedNightRed: 20,
   /** Still in bed this long after usual rising time → amber. */
   notUpAmber: 60,
+  /** Daytime rest: a nap may start up to this many minutes before its usual time… */
+  napStartTolerance: 30,
+  /** …and may run this long past its usual end before staff are asked to check. */
+  napOverrun: 30,
+  /** In bed during the day outside a usual nap: check after this many minutes. */
+  daytimeRestLimit: 60,
   /** Kettle heating continuously: amber / red after these durations. */
   kettleAmber: 5,
   kettleRed: 10,
